@@ -48,23 +48,23 @@ canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-
 <h3>Boss</h3><p>First after 20 knockouts, then 35 after each boss falls, with a 5 second countdown.</p>
 <h3>Abilities</h3><p>Start at 0, build up if saved, reset each level.<br>Roti: every 5 s, homes in on the nearest guest.<br>Brother: every 20 s, spins for about 10 s.<br>Wife: every 25 s, rotis in all directions.</p>
 <h3>Dhol</h3><p>Drops about two thirds of the way to the boss. Punch it for 5 s of immunity and party time. Easy: every level. Normal and Hard: Reception only.</p>
-<h3>Difficulty</h3><p>Easy: guests 25% slower, longer gaps, boss takes 10 hits.<br>Normal: boss takes 14 hits.<br>Hard: guests 25% faster, shorter gaps, boss takes 20 hits.<br>Each has its own high score.</p>
+<h3>Difficulty</h3><p>Easy: guests 40% slower, much longer gaps, slower swings, boss takes 8 hits.<br>Normal: boss takes 14 hits.<br>Hard: guests 25% faster, shorter gaps, boss takes 20 hits.<br>Each has its own high score.</p>
 <button id="rx">Back</button></div></div>
 <div id="bar"><button id="b1">Brother 0</button><button id="b3">Roti 0</button><button id="b2">Wife 0</button></div>
 <script>
 document.getElementById('nojs').style.display='none';
 const c=document.getElementById('c'),x=c.getContext('2d');
 let W,H,guests,rotis,nextBoss,level,banner,mine,spills,bro,wifey,ch,ct,talk,hero,target=null,wait,time,lives,score,state='title',best=0,overAt=0;
-const RULES='8';
+const RULES='10';
 let won=false;
-const DIFF={easy:{v:.75,w:1.35,boss:10},normal:{v:1,w:1,boss:14},hard:{v:1.25,w:.75,boss:20}};
-let diff='normal',drum=null,party=0,dropLv=-1;
-try{diff=DIFF[localStorage.getItem('rotiDiff')]?localStorage.getItem('rotiDiff'):'normal'}catch(e){}
+const DIFF={easy:{v:.6,w:1.7,boss:8,react:.85},normal:{v:1,w:1,boss:14,react:.5},hard:{v:1.25,w:.75,boss:20,react:.45}};
+let diff='easy',drum=null,party=0,dropLv=-1;
+try{diff=DIFF[localStorage.getItem('rotiDiff2')]?localStorage.getItem('rotiDiff2'):'easy'}catch(e){}
 const bestKey=()=>'rotiBest'+RULES+diff;
 let bossIn=0;
 try{best=+localStorage.getItem(bestKey())||0}catch(e){}
-let paused=false,censor='stars';
-try{censor=localStorage.getItem('rotiWords')||'stars'}catch(e){}
+let paused=false,censor='kid';
+try{censor=localStorage.getItem('rotiWords2')||'kid'}catch(e){}
 const KIND=['Slow down, uncle!','Silly uncle!','Uncle, your dancing stinks!','Go take a nap, uncle!','Stinky socks uncle!','No ladoos for you, uncle!','You dance like a goat, uncle!','Uncle, you snore!'];
 const FULL={'F*ck':'Fuck','f*ck':'fuck','Bl*ody':'Bloody','b*stard':'bastard','a*shole':'asshole','D*mn':'Damn','h*ll':'hell','f*rt':'fart','a*s':'ass','Sh*tty':'Shitty'};
 const clean=(t,g)=>censor==='kid'?KIND[(t.length+Math.floor(g.v))%KIND.length]:t.replace(/[A-Za-z]*\*[A-Za-z]*/g,w=>censor==='raw'?FULL[w]||w:'*'.repeat(w.length));
@@ -140,7 +140,7 @@ function helpers(dt){
     wifey.t+=dt;
     if(!wifey.thrown){
       wifey.x=Math.max(W/2,wifey.x-900*dt);
-      if(wifey.x===W/2){wifey.thrown=true;wifey.t=0;for(let i=0;i<20;i++){const q=i*Math.PI/10;mine.push({x:wifey.x,y:wifey.y,vx:Math.cos(q)*520,vy:Math.sin(q)*520,a:0,hit:new Set()})}}
+      if(wifey.x===W/2){wifey.thrown=true;wifey.t=0;for(let i=0;i<16;i++){const q=i*Math.PI/8;mine.push({x:wifey.x,y:wifey.y,vx:Math.cos(q)*520,vy:Math.sin(q)*520,a:0,hit:new Set()})}}
     }else if(wifey.t>1){wifey.x+=900*dt;if(wifey.x>W+60)wifey=null}
   }
   for(const o of mine){
@@ -179,14 +179,14 @@ function step(dt){
   banner-=dt;party-=dt;helpers(dt);
   for(const g of guests){
     if(g.out){g.out+=dt;g.x+=g.dir*380*dt;g.y-=120*dt;continue}
-    g.p+=dt*6;g.cool-=dt;
+    g.p+=dt*6;g.cool-=dt;g.follow=(g.follow||0)-dt;
     const ax=hero.x-g.x,ay=hero.y-g.y,n=Math.hypot(ax,ay)||1,reach=REACH[g.type];
     if(g.type===4){g.throwIn-=dt;if(g.throwIn<=0){g.throwIn=3;for(const k of [-.35,0,.35]){const q=Math.atan2(ay,ax)+k;rotis.push({x:g.x,y:g.y,vx:Math.cos(q)*180,vy:Math.sin(q)*180,a:0,big:true})}}}
-    if(g.wind>0){g.wind-=dt;if(g.wind<=0){if(n<reach+10)hurt();g.cool=1.4}continue}
+    if(g.wind>0){g.wind-=dt;if(g.wind<=0){if(n<reach+10)hurt();g.cool=1.4;g.follow=.25}continue}
     if(n>reach){g.x+=ax/n*g.v*dt;g.y+=ay/n*g.v*dt}
     else if(g.cool<=0){
-      if(g.type===3){const v=190+Math.min(time,90);rotis.push({x:g.x,y:g.y,vx:ax/n*v,vy:ay/n*v,a:0});g.cool=2.5+Math.random()*2}
-      else g.wind=.5;
+      if(g.type===3){const v=190+Math.min(time,90);rotis.push({x:g.x,y:g.y,vx:ax/n*v,vy:ay/n*v,a:0});g.cool=2.5+Math.random()*2;g.follow=.3}
+      else g.wind=DIFF[diff].react;
     }
   }
   for(const o of rotis){
@@ -199,14 +199,33 @@ function step(dt){
   if(lives<=0){state='over';overAt=performance.now();if(score>best){best=score;try{localStorage.setItem(bestKey(),best)}catch(e){}}}
 }
 function weapon(g){
-  const up=g.wind>0,k=g.x<hero.x?1:-1;
-  x.save();x.translate(g.x+k*22,g.y+10);x.scale(k,1);x.rotate(g.type===0?0:up?-.9:.3);
-  if(g.type===1){line(0,4,0,-32,5,'#c98b46');line(0,-32,12,-36,6,'#c98b46')}
-  else if(g.type===2){line(0,4,0,-12,13,'#dff4ff');line(0,-12,0,-23,6,'#dff4ff');line(-5,-4,5,-4,8,'#d62839');oval(0,-26,3.5,3,'#c0c4cc')}
-  else if(g.type===3)roti(2,-8,11,0);
-  else if(up){line(-9,-14,12,-12,6,g.col);oval(14,-12,7,7,'#b97a4e')}
+  const up=g.wind>0,k=g.x<hero.x?1:-1,z=g.tough?1.3:1;
+  x.save();x.translate(g.x,g.y);x.scale(k*z,z);
+  if(g.type===1||g.type===2){
+    // cocked back while winding up, then whipped through
+    const strike=g.follow>0,q=up?Math.min(1,(1-g.wind/DIFF[diff].react)*1.6):0;
+    const a=strike?-1.8+4*Math.min(1,(1-g.follow/.25)*2):up?.3-2.1*q:.3+Math.sin(g.p)*.12;
+    if(strike){x.strokeStyle='#fff9';x.lineWidth=7;x.beginPath();x.arc(13,-2,42,-3.1,a-.9);x.stroke()}
+    const t=a*.7+1.4,hx=13+15*Math.sin(t),hy=-2-15*Math.cos(t);
+    line(13,-2,hx,hy,6,g.col);x.translate(hx,hy);x.rotate(a);
+    if(g.type===1){
+      line(0,8,0,-34,5,'#c98b46');line(0,-34,13,-39,7,'#c98b46');
+      line(0,8,0,-2,6,'#f4f4f4');for(let y=-1;y<8;y+=3)line(-3,y,3,y-2,.8,'#999');
+      for(let n=3;n<12;n+=3.2)line(n-1,-31-n*.38,n+1,-40-n*.38,2.2,'#111');
+    }else{
+      line(0,4,0,-12,13,'#dff4ff');line(0,-12,0,-23,6,'#dff4ff');line(-5,-4,5,-4,8,'#d62839');oval(0,-26,3.5,3,'#c0c4cc');
+      if(strike)for(let n=0;n<3;n++)oval(5+n*6,-30+n*3,2.5,2,'#cdeeff');
+    }
+    oval(0,0,4,4,'#b97a4e');
+  }else if(g.type===3){
+    const thrown=g.follow>0,cocked=!thrown&&g.cool<.4&&Math.hypot(hero.x-g.x,hero.y-g.y)<=REACH[3];
+    const t=thrown?-.6+2.9*Math.min(1,(1-g.follow/.3)*2):cocked?-.6:1.6,hx=13+17*Math.sin(t),hy=-2-17*Math.cos(t);
+    if(thrown){x.strokeStyle='#fff9';x.lineWidth=5;x.beginPath();x.arc(13,-2,24,-2.2,t-1.7);x.stroke()}
+    line(13,-2,hx,hy,6,g.col);if(!thrown)roti(hx+3,hy-3,11,0);oval(hx,hy,4,4,'#b97a4e');
+  }
+  else if(up){line(13,-2,34,-2,6,g.col);oval(36,-2,7,7,'#b97a4e')}
   x.restore();
-  if(up)text2('!',g.x,g.y-44);
+  if(up)text2('!',g.x,g.y-44*z);
 }
 function text2(s,a,b){x.font='bold 26px sans-serif';x.textAlign='center';x.fillStyle='#ffd23f';x.fillText(s,a,b)}
 function oval(a,b,rx,ry,col){x.fillStyle=col;x.beginPath();x.ellipse(a,b,rx,ry,0,0,7);x.fill()}
@@ -220,8 +239,8 @@ let barefoot=false;
 // beard: 'd' disconnected goatee, 'g' full goatee. o holds the outfit and looks
 function person(a,b,top,bald,swing,big,noArm,woman,beard,o={}){
   x.save();x.translate(a,b);x.scale(big,big);
-  const skin=o.skin||'#b97a4e',dark='#1d1412',w=o.fat?1.38:1;
-  if(woman){oval(0,-19,16.5,18,dark);for(let i=0;i<6;i++){oval(-15-i%2*2,-18+i*6,6,5.5,dark);if(i<3)oval(14,-18+i*6,4,4.5,dark)}}
+  const skin=o.skin||'#b97a4e',dark='#1d1412',w=o.fat?1.38:woman?.82:1;
+  if(woman){oval(0,-20,16,17,dark);for(let i=0;i<4;i++){oval(-14-i%2*2,-18+i*5.5,5.5,5,dark);if(i<2)oval(13.5,-18+i*6,4,4.5,dark)}}
   const legs=o.legs||'#2c2440';
   if(o.dance){for(const k of [-1,1]){line(k*6*w,14,k*19*w,21,7*w,legs);line(k*19*w,21,k*(8*w+swing),30,7*w,legs)}}
   else{line(-6*w,14,-8*w-swing,30,7*w,legs);line(6*w,14,8*w+swing,30,7*w,legs)}
@@ -231,15 +250,15 @@ function person(a,b,top,bald,swing,big,noArm,woman,beard,o={}){
   else line(0,-10,0,woman?4:20,2,o.trim||'#ffd766');
   if(o.dupatta)line(-11*w,-9,9*w,19,6,o.dupatta);
   if(o.chain&&!o.suit){line(-6,-9,0,-2,1.3,'#ffd23f');line(6,-9,0,-2,1.3,'#ffd23f')}
-  if(o.dance&&noArm!==1){const hx=27*w,hy=-36+Math.sin(performance.now()/90)*4;line(13*w,-4,24*w,-14,6*w,top);line(24*w,-14,hx,hy,6*w,top);oval(hx,hy,4,4,skin)}
-  for(const k of [-1,1])if(noArm!==k&&!(o.dance&&k===1)){const hx=k*(22*w-(o.fat?3:0)),hy=10-k*swing;line(k*13*w,-2,hx,hy,6*w,top);oval(hx,hy,3.5,3.5,skin);if(woman)line(hx-3,hy-4,hx+3,hy-4,1.8,'#ffd23f')}
-  oval(0,-22,13*(o.fat?1.12:1),14,skin);
+  if(o.dance)for(const k of [-1,1])if(noArm!==k){const hx=k*27*w,hy=-36+Math.sin(performance.now()/90+k)*4;line(k*13*w,-4,k*24*w,-14,6*w,top);line(k*24*w,-14,hx,hy,6*w,top);oval(hx,hy,4,4,skin)}
+  for(const k of [-1,1])if(noArm!==k&&!o.dance){const hx=k*(22*w-(o.fat?3:0)),hy=10-k*swing;line(k*13*w,-2,hx,hy,6*w,top);oval(hx,hy,3.5,3.5,skin);if(woman)line(hx-3,hy-4,hx+3,hy-4,1.8,'#ffd23f')}
+  oval(0,-22,13,14,skin);
   if(woman){
     oval(0,-33,12.5,4.5,dark);oval(-9,-29,5,5,dark);oval(10,-29,3.5,5,dark);
     for(const k of [-1,1]){oval(k*5,-22,2.8,2,'#fff');oval(k*5,-22,1.6,1.8,dark);line(k*2,-25,k*8.5,-26,1.3,dark);line(k*13.5,-19,k*13.5,-12,1,'#e8e8f0');oval(k*13.5,-10,2.6,3,'#f4f4ff');oval(k*7,-17,2.5,1.5,'#e8707a88')}
     oval(0,-28,1.2,1.2,'#d62839');oval(0,-14.5,4,1.9,'#c2506a');line(-3.5,-14.5,3.5,-14.5,.8,'#7a1a2c');
   }else{
-    if(bald)oval(-4,-31,4,2.5,'#fff8');else{const h=o.hair||dark;oval(0,-33,13,7,h);oval(-11.5,-27,3.5,6,h);oval(11.5,-27,3.5,6,h);if(o.hair){oval(2,-36,9,5,h);line(-5,-35,7,-37,1.4,'#e8e8e8')}}
+    if(bald)oval(-4,-31,4,2.5,'#fff8');else{const h=o.hair||dark;oval(0,-33,12.5,7,h);oval(-10.8,-27,3,6,h);oval(10.8,-27,3,6,h);if(o.hair){oval(2,-36,9,5,h);line(-5,-35,7,-37,1.4,'#e8e8e8')}}
     for(const k of [-1,1]){oval(k*5,-21.5,1.8,2,dark);line(k*9,-27.5,k*2,-23.5,o.fat?3:2,dark)}
     if(beard){const c='#c9c4bc',m=o.hair?'#77726c':'#5a514b';line(-6.5,-16,6.5,-16,3,m);
       if(beard==='g'){line(-6.5,-15.5,-5.5,-9,2.6,m);line(6.5,-15.5,5.5,-9,2.6,m);oval(0,-9,6,3.4,c)}
@@ -303,7 +322,7 @@ function draw(){
   if(state==='play'&&party>0){x.fillStyle=['#ff4fa055','#35d0ff55','#ffd23f55','#7b5cff55'][Math.floor(party*2.5)%4];x.fillRect(0,0,W,H)}
   if(state!=='title'){
     for(const p of spills){x.globalAlpha=Math.min(.7,p.t/2);oval(p.x,p.y,p.r*1.5,p.r*.6,'#cdeeff');x.globalAlpha=1}
-    for(const g of guests){x.save();x.translate(g.x,g.y);if(g.out)x.rotate(g.out*14*g.dir);person(0,0,g.col,false,g.out?8:Math.sin(g.p)*6,g.type===4?2.7:g.tough?1.3:1,g.type===0&&g.wind>0?(g.x<hero.x?1:-1):0);if(g.type===4){line(-30,8,30,8,9,['#f28c28','#2f4f9f','#d62839'][level%3]);line(-13,-37,13,-37,6,'#1d1412')}x.restore();if(!g.out&&g.type!==4)weapon(g);
+    for(const g of guests){x.save();x.translate(g.x,g.y);if(g.out)x.rotate(g.out*14*g.dir);person(0,0,g.col,false,g.out?8:Math.sin(g.p)*6,g.type===4?2.7:g.tough?1.3:1,!g.out&&(g.type===1||g.type===2||g.type===3||(g.type===0&&g.wind>0))?(g.x<hero.x?1:-1):0);if(g.type===4){line(-30,8,30,8,9,['#f28c28','#2f4f9f','#d62839'][level%3]);line(-13,-37,13,-37,6,'#1d1412')}x.restore();if(!g.out&&g.type!==4)weapon(g);
       if(g.type===4&&!g.out){x.fillStyle='#000a';x.fillRect(g.x-45,g.y-116,90,9);x.fillStyle='#ffd23f';x.fillRect(g.x-44,g.y-115,88*g.hp/HP[4],7);if(g.wind>0)text2('!',g.x,g.y-122)}
       else if(g.hp>1&&!g.out)for(let k=0;k<g.hp;k++)oval(g.x-5+k*10,g.y-48,3,3,'#fff')}
     if(bro){x.save();x.translate(bro.x,bro.y);x.scale(Math.cos(bro.spin)||.1,1);family('bro',0,0,9,1.34);x.restore();
@@ -360,7 +379,7 @@ function pause(){
 }
 $('pb').onclick=pause;
 $('go').onclick=()=>{paused=false;$('pz').hidden=true};
-$('cen').onchange=()=>{censor=$('cen').value;try{localStorage.setItem('rotiWords',censor)}catch(e){}};
+$('cen').onchange=()=>{censor=$('cen').value;try{localStorage.setItem('rotiWords2',censor)}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')pause()});
 if(state==='play')pause();
 
@@ -418,7 +437,7 @@ function syncUi(){
   const playing=state==='play';$('diff').hidden=playing;$('bar').hidden=!playing;
   for(const b of $('diff').children||[])b.className=b.dataset.d===diff?'on':'';
 }
-for(const b of $('diff').children||[])b.onclick=()=>{diff=b.dataset.d;try{localStorage.setItem('rotiDiff',diff);best=+localStorage.getItem(bestKey())||0}catch(e){}syncUi()};
+for(const b of $('diff').children||[])b.onclick=()=>{diff=b.dataset.d;try{localStorage.setItem('rotiDiff2',diff);best=+localStorage.getItem(bestKey())||0}catch(e){}syncUi()};
 setInterval(syncUi,150);syncUi();
 let sure=false;
 $('rb').onclick=()=>$('rules').hidden=false;
