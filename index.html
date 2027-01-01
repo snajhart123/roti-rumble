@@ -43,19 +43,20 @@ canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-
 <h3>Goal</h3><p>Knock out unruly guests, survive, and beat the boss to clear each level.</p>
 <h3>Levels</h3><p>4 settings: Jago night, Gurdwara grounds, Langar hall and kitchen, Reception. Beat the Reception boss to win the game.</p>
 <h3>Controls</h3><p>Tap the floor to move. Tap a guest to punch. Tap a flying roti to swat it.</p>
-<h3>Lives</h3><p>Start with 5. Beating a boss gives 1 back, up to 5.</p>
-<h3>Guests</h3><p>Fists and roti throwers: 1 hit. Hockey sticks and vodka (Jago and Reception only): 2 hits. Every 10th knockout brings a 3-hit guy. New types join over time.</p>
-<h3>Boss</h3><p>First after 20 knockouts, then 35 after each boss falls, with a 5 second countdown.</p>
-<h3>Abilities</h3><p>Start at 0, build up if saved, reset each level.<br>Roti: every 5 s, homes in on the nearest guest.<br>Brother: every 20 s, spins for about 10 s.<br>Wife: every 25 s, rotis in all directions.</p>
+<h3>Lives</h3><p>Start with 5. A hit from a guest or a roti costs 1, then you are safe for about a second. Beating a boss gives 1 back, up to 5.</p>
+<h3>Guests</h3><p>Fists and roti throwers: 1 hit. Hockey sticks and vodka (Jago and Reception only): 2 hits. Every 10th knockout brings a 3-hit guy. New types join over time. Fist guests move fastest. Groups grow the longer you play.</p>
+<h3>Boss</h3><p>First after 20 knockouts, then 35 after each boss falls, with a 5 second countdown. Bosses punch and throw 3 rotis at once.</p>
+<h3>Abilities</h3><p>Start at 0, build up if saved, reset each level.<br>Roti: every 5 s, homes in on the nearest guest.<br>Brother: every 20 s, spins for about 10 s knocking guests out one at a time. He walks off when time is up or the level is cleared.<br>Wife: every 25 s, throws 16 rotis in all directions.</p>
 <h3>Dhol</h3><p>About two thirds of the way to the boss, a 3-hit guest arrives carrying a dhol. Knock him out, then punch the dhol twice for 5 s of immunity and party time. Easy: every level. Normal and Hard: Reception only.</p>
-<h3>Difficulty</h3><p>Easy: guests 40% slower, much longer gaps, slower swings, boss takes 8 hits.<br>Normal: boss takes 14 hits.<br>Hard: guests 25% faster, shorter gaps, boss takes 20 hits.<br>Each has its own high score.</p>
+<h3>Difficulty</h3><p>Easy: guests 40% slower, much longer gaps, slower swings, boss takes 8 hits.<br>Normal: boss takes 14 hits.<br>Hard: guests 25% faster, shorter gaps, boss takes 20 hits.<br>Each has its own high score.</p><h3>Level by level</h3><p>Each level, guests walk a bit faster (8% of the level 1 speed) and the boss takes more hits. Easy: 8, 10, 12, 14. Normal: 14, 18, 21, 25. Hard: 20, 25, 30, 35.</p>
 <button id="rx">Back</button></div></div>
 <div id="bar"><button id="b1">Brother 0</button><button id="b3">Roti 0</button><button id="b2">Wife 0</button></div>
 <script>
 document.getElementById('nojs').style.display='none';
 const c=document.getElementById('c'),x=c.getContext('2d');
 let W,H,guests,rotis,nextBoss,level,banner,mine,spills,bro,wifey,ch,ct,talk,hero,target=null,wait,time,lives,score,state='title',best=0,overAt=0;
-const RULES='12';
+const RULES='13';
+const bossHp=()=>Math.round(DIFF[diff].boss*(1+level*.25));
 let won=false;
 const DIFF={easy:{v:.6,w:1.7,boss:8,react:.85},normal:{v:1,w:1,boss:14,react:.5},hard:{v:1.25,w:.75,boss:20,react:.45}};
 let diff='easy',drum=null,party=0,dropLv=-1;
@@ -92,7 +93,7 @@ function edge(){const s=Math.floor(Math.random()*3),y=140+Math.random()*(H*.75-1
 function spawn(){
   const open=time>30?4:time>16?3:time>6?2:1,r=Math.random();
   const raw=time<3?0:[0,3,1,2][Math.floor(r*open)],booze=level%4===0||level%4===3,kind=booze&&time>4&&Math.random()<.3?2:raw===2&&!booze?1:raw,p=edge();
-  guests.push({x:p.x,y:p.y,type:kind,hp:HP[kind],v:(SPEED[kind]+Math.min(time,120)*.4)*DIFF[diff].v,p:Math.random()*7,out:0,cool:1+Math.random()*2,wind:0,
+  guests.push({x:p.x,y:p.y,type:kind,hp:HP[kind],v:(SPEED[kind]+Math.min(time,120)*.4)*DIFF[diff].v*(1+level*.08),p:Math.random()*7,out:0,cool:1+Math.random()*2,wind:0,
     col:['#2bb3a3','#f2b134','#7a5cd6','#e8557a','#3f8ce0'][Math.floor(Math.random()*5)]});
 }
 function damage(g,n,from){
@@ -102,7 +103,7 @@ function damage(g,n,from){
   if(g.dhol){g.dhol=false;drum={x:Math.max(30,Math.min(W-30,g.x)),y:Math.max(150,Math.min(H-110,g.y)),hits:2}}
   // the dhol carrier arrives about two thirds of the way to the boss
   const third=Math.round((level?35:20)/3);
-  if(g.type!==4&&dropLv!==level&&(diff==='easy'||level%4===3)&&nextBoss-score<=third){dropLv=level;spawn();Object.assign(guests[guests.length-1],{type:0,hp:3,v:SPEED[0]*DIFF[diff].v,tough:true,dhol:true})}
+  if(g.type!==4&&dropLv!==level&&(diff==='easy'||level%4===3)&&nextBoss-score<=third){dropLv=level;spawn();Object.assign(guests[guests.length-1],{type:0,hp:3,v:SPEED[0]*DIFF[diff].v*(1+level*.08),tough:true,dhol:true})}
   if(score%10===0){spawn();Object.assign(guests[guests.length-1],{hp:3,tough:true})}
   if(g.type===4&&level>=3){won=true;state='over';overAt=performance.now();if(score>best){best=score;try{localStorage.setItem(bestKey(),best)}catch(e){}}}
   else if(g.type===4){level++;drum=null;if(bro)bro.t=0;for(const q of guests)q.dhol=false;lives=Math.min(5,lives+1);ch=[0,0,0];ct=[0,0,0];banner=2.5;rotis=[];spills=[];nextBoss=score+35}
@@ -162,7 +163,7 @@ function step(dt){
   if(!boss&&score>=nextBoss&&!(bossIn>0))bossIn=5;
   if(bossIn>0&&(bossIn-=dt)<=0){
     nextBoss=score+999;
-    guests.push({x:W/2,y:30,type:4,hp:HP[4],v:SPEED[4],p:0,out:0,cool:2,wind:0,throwIn:2,col:'#e9bd72'});
+    HP[4]=bossHp();guests.push({x:W/2,y:30,type:4,hp:HP[4],v:SPEED[4],p:0,out:0,cool:2,wind:0,throwIn:2,col:'#e9bd72'});
   }
   if(wait<=0){
     for(let i=0;i<1+Math.floor(time/35)&&guests.length<18;i++)spawn();
@@ -378,7 +379,7 @@ function persist(key,get,set,pause){
   setInterval(save,500);addEventListener('pagehide',save);document.addEventListener('visibilitychange',save);
   addEventListener('pointerup',()=>setTimeout(save,0));
 }
-persist('save-roti6',()=>state==='play'?{guests,rotis,hero,nextBoss,level,ch,ct,wait,time,lives,score,drum,party,dropLv,diff}:null,d=>{({guests,rotis,hero,nextBoss,level,ch,ct,wait,time,lives,score}=d);drum=d.drum||null;party=d.party||0;dropLv=d.dropLv??-1;diff=d.diff||'normal';level=Math.min(3,level);HP[4]=DIFF[diff].boss;try{best=+localStorage.getItem(bestKey())||0}catch(e){};state='play';mine=[];spills=[];bro=wifey=null;banner=0},false);
+persist('save-roti6',()=>state==='play'?{guests,rotis,hero,nextBoss,level,ch,ct,wait,time,lives,score,drum,party,dropLv,diff}:null,d=>{({guests,rotis,hero,nextBoss,level,ch,ct,wait,time,lives,score}=d);drum=d.drum||null;party=d.party||0;dropLv=d.dropLv??-1;diff=d.diff||'normal';level=Math.min(3,level);HP[4]=bossHp();try{best=+localStorage.getItem(bestKey())||0}catch(e){};state='play';mine=[];spills=[];bro=wifey=null;banner=0},false);
 function pause(){
   const on=state==='play';
   paused=true;$('pl').textContent=on?`Paused. Level ${level+1}: ${PLACES[level%4]}`:'Not playing yet';$('go').textContent=on?'Resume':'Close';$('ng').hidden=!on;$('cen').value=censor;$('pz').hidden=false;
