@@ -41,13 +41,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-
 <div id="diff"><button data-d="easy">Easy</button><button data-d="normal">Normal</button><button data-d="hard">Hard</button></div>
 <div id="rules" hidden><div><h2>Rules</h2>
 <h3>Goal</h3><p>Knock out unruly guests, survive, and beat the boss to clear each level.</p>
-<h3>Levels</h3><p>4 settings: Jago night, Gurdwara grounds, Langar hall and kitchen, Reception. Beat the Reception boss to win the game.</p>
+<h3>Levels</h3><p>4 settings: Jago night, Gurdwara grounds, Langar hall and kitchen, Reception. After the Reception boss falls, no more guests arrive. Knock out the rest to win.</p>
 <h3>Controls</h3><p>Tap the floor to move. Tap a guest to punch. Tap a flying roti to swat it.</p>
-<h3>Lives</h3><p>Start with 5. A hit from a guest or a roti costs 1, then you are safe for about a second. Beating a boss gives 1 back, up to 5.</p>
+<h3>Lives</h3><p>Start with 5. A hit from a guest or a roti costs 1, then you are safe for about a second. Beating a boss gives 1 back, up to 5, on Easy and Normal. Hard gives no lives back.</p>
 <h3>Guests</h3><p>Fists and roti throwers: 1 hit. Hockey sticks and vodka (Jago and Reception only): 2 hits. Every 10th knockout brings a 3-hit guy. New types join over time. Fist guests move fastest. Groups grow the longer you play.</p>
-<h3>Boss</h3><p>First after 20 knockouts, then 35 after each boss falls, with a 5 second countdown. Bosses punch and throw 3 rotis at once.</p>
+<h3>Boss</h3><p>Each level is longer: the boss arrives after 20, 28, 36 and 44 knockouts, with a 5 second countdown. Bosses punch and throw 3 rotis at once.</p>
 <h3>Abilities</h3><p>Start at 0, build up if saved, reset each level.<br>Roti: every 5 s, homes in on the nearest guest.<br>Brother: every 20 s, spins for about 10 s knocking guests out one at a time. He walks off when time is up or the level is cleared.<br>Wife: every 25 s, throws 16 rotis in all directions.</p>
-<h3>Dhol</h3><p>About two thirds of the way to the boss, a 3-hit guest arrives carrying a dhol. Knock him out, then punch the dhol twice for 5 s of immunity and party time. Easy: every level. Normal and Hard: Reception only.</p>
+<h3>Dhol</h3><p>About two thirds of the way to the boss, a 3-hit drummer arrives carrying a dhol and hits with his drum sticks. Knock him out, then punch the dhol twice for 5 s of immunity and party time. Easy: every level. Normal and Hard: Reception only.</p>
 <h3>Difficulty</h3><p>Easy: guests 40% slower, much longer gaps, slower swings, boss takes 8 hits.<br>Normal: boss takes 14 hits.<br>Hard: guests 25% faster, shorter gaps, boss takes 20 hits.<br>Each has its own high score.</p><h3>Level by level</h3><p>Each level, guests walk a bit faster (8% of the level 1 speed) and the boss takes more hits. Easy: 8, 10, 12, 14. Normal: 14, 18, 21, 25. Hard: 20, 25, 30, 35.</p>
 <button id="rx">Back</button></div></div>
 <div id="bar"><button id="b1">Brother 0</button><button id="b3">Roti 0</button><button id="b2">Wife 0</button></div>
@@ -55,7 +55,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-
 document.getElementById('nojs').style.display='none';
 const c=document.getElementById('c'),x=c.getContext('2d');
 let W,H,guests,rotis,nextBoss,level,banner,mine,spills,bro,wifey,ch,ct,talk,hero,target=null,wait,time,lives,score,state='title',best=0,overAt=0;
-const RULES='13';
+const RULES='15';
+let finale=false;
 const bossHp=()=>Math.round(DIFF[diff].boss*(1+level*.25));
 let won=false;
 const DIFF={easy:{v:.6,w:1.7,boss:8,react:.85},normal:{v:1,w:1,boss:14,react:.5},hard:{v:1.25,w:.75,boss:20,react:.45}};
@@ -71,7 +72,7 @@ const FULL={'F*ck':'Fuck','f*ck':'fuck','Bl*ody':'Bloody','b*stard':'bastard','a
 const clean=(t,g)=>censor==='kid'?KIND[(t.length+Math.floor(g.v))%KIND.length]:t.replace(/[A-Za-z]*\*[A-Za-z]*/g,w=>censor==='raw'?FULL[w]||w:'*'.repeat(w.length));
 function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
 addEventListener('resize',size);
-function start(){won=false;HP[4]=DIFF[diff].boss;drum=null;party=0;dropLv=-1;guests=[];rotis=[];hero={x:W/2,y:H*.6,gx:W/2,gy:H*.6,punch:0,safe:0,side:1};target=null;nextBoss=20;bossIn=0;level=0;banner=2;mine=[];spills=[];bro=wifey=null;ch=[0,0,0];ct=[0,0,0];talk=1;wait=.5;time=0;lives=5;score=0;state='play'}
+function start(){won=false;finale=false;HP[4]=DIFF[diff].boss;drum=null;party=0;dropLv=-1;guests=[];rotis=[];hero={x:W/2,y:H*.6,gx:W/2,gy:H*.6,punch:0,safe:0,side:1};target=null;nextBoss=20;bossIn=0;level=0;banner=2;mine=[];spills=[];bro=wifey=null;ch=[0,0,0];ct=[0,0,0];talk=1;wait=.5;time=0;lives=5;score=0;state='play'}
 c.addEventListener('pointerdown',e=>{
   e.preventDefault();
   if(state!=='play'){if(performance.now()-overAt>700)start();return}
@@ -102,11 +103,11 @@ function damage(g,n,from){
   g.out=.001;g.dir=g.x<from?-1:1;score++;
   if(g.dhol){g.dhol=false;drum={x:Math.max(30,Math.min(W-30,g.x)),y:Math.max(150,Math.min(H-110,g.y)),hits:2}}
   // the dhol carrier arrives about two thirds of the way to the boss
-  const third=Math.round((level?35:20)/3);
-  if(g.type!==4&&dropLv!==level&&(diff==='easy'||level%4===3)&&nextBoss-score<=third){dropLv=level;spawn();Object.assign(guests[guests.length-1],{type:0,hp:3,v:SPEED[0]*DIFF[diff].v*(1+level*.08),tough:true,dhol:true})}
-  if(score%10===0){spawn();Object.assign(guests[guests.length-1],{hp:3,tough:true})}
-  if(g.type===4&&level>=3){won=true;state='over';overAt=performance.now();if(score>best){best=score;try{localStorage.setItem(bestKey(),best)}catch(e){}}}
-  else if(g.type===4){level++;drum=null;if(bro)bro.t=0;for(const q of guests)q.dhol=false;lives=Math.min(5,lives+1);ch=[0,0,0];ct=[0,0,0];banner=2.5;rotis=[];spills=[];nextBoss=score+35}
+  const third=Math.round((20+level*8)/3);
+  if(!finale&&g.type!==4&&dropLv!==level&&(diff==='easy'||level%4===3)&&nextBoss-score<=third){dropLv=level;spawn();Object.assign(guests[guests.length-1],{type:0,hp:3,v:SPEED[0]*DIFF[diff].v*(1+level*.08),tough:true,dhol:true})}
+  if(score%10===0&&!finale){spawn();Object.assign(guests[guests.length-1],{hp:3,tough:true})}
+  if(g.type===4&&level>=3){finale=true;rotis=[]}
+  else if(g.type===4){level++;drum=null;if(bro)bro.t=0;for(const q of guests)q.dhol=false;lives=Math.min(5,lives+(diff==='hard'?0:1));ch=[0,0,0];ct=[0,0,0];banner=2.5;rotis=[];spills=[];nextBoss=score+20+level*8}
 }
 const alive=()=>guests.filter(g=>!g.out&&g.x>0&&g.x<W);
 // charges build up over time: brother, roti, wife
@@ -165,7 +166,7 @@ function step(dt){
     nextBoss=score+999;
     HP[4]=bossHp();guests.push({x:W/2,y:30,type:4,hp:HP[4],v:SPEED[4],p:0,out:0,cool:2,wind:0,throwIn:2,col:'#e9bd72'});
   }
-  if(wait<=0){
+  if(wait<=0&&!finale){
     for(let i=0;i<1+Math.floor(time/35)&&guests.length<18;i++)spawn();
     wait=Math.max(1,2.4-time*.015)*(boss?2.5:1)*DIFF[diff].w;
   }
@@ -182,10 +183,10 @@ function step(dt){
   for(const g of guests){
     if(g.out){g.out+=dt;g.x+=g.dir*380*dt;g.y-=120*dt;continue}
     g.p+=dt*6;g.cool-=dt;g.follow=(g.follow||0)-dt;
-    const ax=hero.x-g.x,ay=hero.y-g.y,n=Math.hypot(ax,ay)||1,reach=REACH[g.type];
+    const ax=hero.x-g.x,ay=hero.y-g.y,n=Math.hypot(ax,ay)||1,reach=g.dhol?52:REACH[g.type];
     if(g.type===4){g.throwIn-=dt;if(g.throwIn<=0){g.throwIn=3;for(const k of [-.35,0,.35]){const q=Math.atan2(ay,ax)+k;rotis.push({x:g.x,y:g.y,vx:Math.cos(q)*180,vy:Math.sin(q)*180,a:0,big:true})}}}
     if(g.wind>0){g.wind-=dt;if(g.wind<=0){if(n<reach+10)hurt();g.cool=1.4;g.follow=.25}continue}
-    if(n>reach){g.x+=ax/n*g.v*dt;g.y+=ay/n*g.v*dt}
+    if(n>reach||g.x<15||g.x>W-15){g.x+=ax/n*g.v*dt;g.y+=ay/n*g.v*dt}
     else if(g.cool<=0){
       if(g.type===3){const v=190+Math.min(time,90);rotis.push({x:g.x,y:g.y,vx:ax/n*v,vy:ay/n*v,a:0});g.cool=2.5+Math.random()*2;g.follow=.3}
       else g.wind=DIFF[diff].react;
@@ -198,17 +199,29 @@ function step(dt){
   }
   rotis=rotis.filter(o=>!o.done&&o.x>-40&&o.x<W+40&&o.y>-40&&o.y<H+40);
   guests=guests.filter(g=>g.out<.7);
+  if(finale&&lives>0&&!guests.some(g=>!g.out)){won=true;state='over';overAt=performance.now();if(score>best){best=score;try{localStorage.setItem(bestKey(),best)}catch(e){}}}
   if(lives<=0){state='over';overAt=performance.now();if(score>best){best=score;try{localStorage.setItem(bestKey(),best)}catch(e){}}}
 }
 function dhol(a,b){
-  x.fillStyle='#a5521f';x.fillRect(a-20,b-14,40,28);oval(a-20,b,8,14,'#f3e2bd');oval(a+20,b,8,14,'#c9a36a');
-  for(let k=-2;k<2;k++){line(a+k*10,b-13,a+k*10+5,b+13,1.5,'#ffd23f');line(a+k*10+5,b+13,a+k*10+10,b-13,1.5,'#ffd23f')}
-  text2('DHOL',a,b-24);
+  // wooden barrel with a bulge, rope lacing, and a skin head at each end
+  x.fillStyle='#8a3b14';x.beginPath();x.moveTo(a-22,b-15);x.quadraticCurveTo(a,b-25,a+22,b-15);x.lineTo(a+22,b+15);x.quadraticCurveTo(a,b+25,a-22,b+15);x.fill();
+  line(a-14,b-18,a-14,b+18,3,'#ffd23f');line(a+14,b-18,a+14,b+18,3,'#ffd23f');
+  x.strokeStyle='#fff';x.lineWidth=1.6;x.beginPath();x.moveTo(a-22,b-14);
+  for(let i=1;i<=8;i++)x.lineTo(a-22+i*5.5,i%2?b+16:b-16);x.stroke();
+  for(const k of [-1,1]){oval(a+k*22,b,8,16,'#3a1a08');oval(a+k*22,b,6,13.5,'#f7ecd2');oval(a+k*22,b,2.5,6,'#c9a36a')}
 }
 function weapon(g){
   const up=g.wind>0,k=g.x<hero.x?1:-1,z=g.tough?1.3:1;
   x.save();x.translate(g.x,g.y);x.scale(k*z,z);
-  if(g.type===1||g.type===2){
+  if(g.dhol){
+    const strike=g.follow>0,lift=strike?-14+30*Math.min(1,(1-g.follow/.25)*2):up?-16:Math.sin(g.p)*3;
+    for(const m of [-1,1]){
+      const hx=m*24,hy=2+lift;line(m*13,-2,hx,hy,6,g.col);
+      if(m>0){line(hx,hy,hx+12,hy-18,4,'#e0b06a');line(hx+12,hy-18,hx+19,hy-17,4,'#e0b06a')}
+      else line(hx,hy,hx-10,hy-19,2,'#f3e2bd');
+      oval(hx,hy,4,4,'#b97a4e');
+    }
+  }else if(g.type===1||g.type===2){
     // cocked back while winding up, then whipped through
     const strike=g.follow>0,q=up?Math.min(1,(1-g.wind/DIFF[diff].react)*1.6):0;
     const a=strike?-1.8+4*Math.min(1,(1-g.follow/.25)*2):up?.3-2.1*q:.3+Math.sin(g.p)*.12;
@@ -258,7 +271,7 @@ function person(a,b,top,bald,swing,big,noArm,woman,beard,o={}){
   if(o.dupatta)line(-11*w,-9,9*w,19,6,o.dupatta);
   if(o.chain&&!o.suit){line(-6,-9,0,-2,1.3,'#ffd23f');line(6,-9,0,-2,1.3,'#ffd23f')}
   if(o.dance)for(const k of [-1,1])if(noArm!==k){const hx=k*27*w,hy=-36+Math.sin(performance.now()/90+k)*4;line(k*13*w,-4,k*24*w,-14,6*w,top);line(k*24*w,-14,hx,hy,6*w,top);oval(hx,hy,4,4,skin)}
-  for(const k of [-1,1])if(noArm!==k&&!o.dance){const hx=k*(22*w-(o.fat?3:0)),hy=10-k*swing;line(k*13*w,-2,hx,hy,6*w,top);oval(hx,hy,3.5,3.5,skin);if(woman)line(hx-3,hy-4,hx+3,hy-4,1.8,'#ffd23f')}
+  for(const k of [-1,1])if(noArm!==k&&noArm!==2&&!o.dance){const hx=k*(22*w-(o.fat?3:0)),hy=10-k*swing;line(k*13*w,-2,hx,hy,6*w,top);oval(hx,hy,3.5,3.5,skin);if(woman)line(hx-3,hy-4,hx+3,hy-4,1.8,'#ffd23f')}
   oval(0,-22,13,14,skin);
   if(woman){
     oval(0,-33,12.5,4.5,dark);oval(-9,-29,5,5,dark);oval(10,-29,3.5,5,dark);
@@ -329,7 +342,7 @@ function draw(){
   if(state==='play'&&party>0){x.fillStyle=['#ff4fa055','#35d0ff55','#ffd23f55','#7b5cff55'][Math.floor(party*2.5)%4];x.fillRect(0,0,W,H)}
   if(state!=='title'){
     for(const p of spills){x.globalAlpha=Math.min(.7,p.t/2);oval(p.x,p.y,p.r*1.5,p.r*.6,'#cdeeff');x.globalAlpha=1}
-    for(const g of guests){x.save();x.translate(g.x,g.y);if(g.out)x.rotate(g.out*14*g.dir);person(0,0,g.col,false,g.out?8:Math.sin(g.p)*6,g.type===4?2.7:g.tough?1.3:1,!g.out&&(g.type===1||g.type===2||g.type===3||(g.type===0&&g.wind>0))?(g.x<hero.x?1:-1):0);if(g.type===4){line(-30,8,30,8,9,['#f28c28','#2f4f9f','#d62839'][level%3]);line(-13,-37,13,-37,6,'#1d1412')}x.restore();if(!g.out&&g.type!==4)weapon(g);if(g.dhol&&!g.out){line(g.x-14,g.y-14,g.x+12,g.y+8,3,'#d62839');dhol(g.x,g.y+10)}
+    for(const g of guests){x.save();x.translate(g.x,g.y);if(g.out)x.rotate(g.out*14*g.dir);person(0,0,g.col,false,g.out?8:Math.sin(g.p)*6,g.type===4?2.7:g.tough?1.3:1,g.dhol&&!g.out?2:!g.out&&(g.type===1||g.type===2||g.type===3||(g.type===0&&g.wind>0))?(g.x<hero.x?1:-1):0);if(g.type===4){line(-30,8,30,8,9,['#f28c28','#2f4f9f','#d62839'][level%3]);line(-13,-37,13,-37,6,'#1d1412')}x.restore();if(g.dhol&&!g.out){line(g.x-16,g.y-14,g.x+18,g.y+8,4,'#d62839');dhol(g.x,g.y+12)}if(!g.out&&g.type!==4)weapon(g);
       if(g.type===4&&!g.out){x.fillStyle='#000a';x.fillRect(g.x-45,g.y-116,90,9);x.fillStyle='#ffd23f';x.fillRect(g.x-44,g.y-115,88*g.hp/HP[4],7);if(g.wind>0)text2('!',g.x,g.y-122)}
       else if(g.hp>1&&!g.out)for(let k=0;k<g.hp;k++)oval(g.x-5+k*10,g.y-48,3,3,'#fff')}
     if(bro){x.save();x.translate(bro.x,bro.y);x.scale(Math.cos(bro.spin)||.1,1);family('bro',0,0,9,1.34);x.restore();
@@ -351,6 +364,7 @@ function draw(){
     for(const o of rotis)roti(o.x,o.y,o.big?23:15,o.a);
     text(`Guests knocked out: ${score}`,68,21);text('❤'.repeat(Math.max(0,lives)),96,20,'#ff7b93');
     if(bossIn>0){text('BOSS IN',H*.46,30,'#ff7b93');text(Math.ceil(bossIn),H*.46+60,60,'#ffd23f')}
+    if(finale&&state==='play')text('Clear the last guests!',124,19,'#ffd23f');
     if(banner>0){text(`Level ${level+1}`,H*.36,38,'#ffd23f');text(PLACES[level%4],H*.36+34,21)}
   }else{
     family('hero',W/2,H*.52,0,2.8);roti(W/2+80,H*.45,34,.4);
@@ -379,7 +393,7 @@ function persist(key,get,set,pause){
   setInterval(save,500);addEventListener('pagehide',save);document.addEventListener('visibilitychange',save);
   addEventListener('pointerup',()=>setTimeout(save,0));
 }
-persist('save-roti6',()=>state==='play'?{guests,rotis,hero,nextBoss,level,ch,ct,wait,time,lives,score,drum,party,dropLv,diff}:null,d=>{({guests,rotis,hero,nextBoss,level,ch,ct,wait,time,lives,score}=d);drum=d.drum||null;party=d.party||0;dropLv=d.dropLv??-1;diff=d.diff||'normal';level=Math.min(3,level);HP[4]=bossHp();try{best=+localStorage.getItem(bestKey())||0}catch(e){};state='play';mine=[];spills=[];bro=wifey=null;banner=0},false);
+persist('save-roti6',()=>state==='play'?{guests,rotis,hero,nextBoss,level,ch,ct,wait,time,lives,score,drum,party,dropLv,diff,finale}:null,d=>{({guests,rotis,hero,nextBoss,level,ch,ct,wait,time,lives,score}=d);drum=d.drum||null;party=d.party||0;dropLv=d.dropLv??-1;diff=d.diff||'normal';finale=!!d.finale;level=Math.min(3,level);HP[4]=bossHp();try{best=+localStorage.getItem(bestKey())||0}catch(e){};state='play';mine=[];spills=[];bro=wifey=null;banner=0},false);
 function pause(){
   const on=state==='play';
   paused=true;$('pl').textContent=on?`Paused. Level ${level+1}: ${PLACES[level%4]}`:'Not playing yet';$('go').textContent=on?'Resume':'Close';$('ng').hidden=!on;$('cen').value=censor;$('pz').hidden=false;
